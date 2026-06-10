@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ project.project_name }} – TaskFlow</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-brand"><a href="/dashboard" style="text-decoration:none;color:inherit"><span class="logo-icon">⚡</span> TaskFlow</a></div>
+  <div class="nav-right">
+    <span class="nav-user">👤 {{ session.user_name }}</span>
+    <a href="/logout" class="btn btn-sm btn-outline">Logout</a>
+  </div>
+</nav>
+<div class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <div class="section-header">
+    <div>
+      <a href="/dashboard" class="breadcrumb">← Dashboard</a>
+      <h2>{{ project.project_name }}</h2>
+      {% if project.description %}<p class="project-desc">{{ project.description }}</p>{% endif %}
+    </div>
+    <button class="btn btn-primary" onclick="openModal('createTaskModal')">+ Add Task</button>
+  </div>
+
+  <!-- Kanban Board -->
+  <div class="kanban-board">
+    {% for col_id, col_label, col_tasks, col_class in [
+        ('todo','📝 To Do', todo, 'col-todo'),
+        ('inprogress','🔄 In Progress', inprogress, 'col-inprog'),
+        ('done','✅ Done', done, 'col-done')] %}
+    <div class="kanban-col {{ col_class }}" data-status="{{ col_id }}" ondragover="event.preventDefault()" ondrop="drop(event)">
+      <div class="col-header">
+        <span>{{ col_label }}</span>
+        <span class="task-count">{{ col_tasks|length }}</span>
+      </div>
+      <div class="task-list" id="col-{{ col_id }}">
+        {% for task in col_tasks %}
+        <div class="task-card priority-{{ task.priority }}" draggable="true" data-id="{{ task.id }}"
+             ondragstart="drag(event)">
+          <div class="task-card-header">
+            <span class="task-name">{{ task.task_name }}</span>
+            <div class="card-actions">
+              <button class="icon-btn" onclick="openEditTask({{ task.id }},'{{ task.task_name|e }}','{{ task.description|e }}','{{ task.status }}','{{ task.priority }}',{{ project.id }})">✏️</button>
+              <form method="POST" action="/task/{{ task.id }}/delete" style="display:inline"
+                    onsubmit="return confirm('Delete this task?')">
+                <button type="submit" class="icon-btn">🗑️</button>
+              </form>
+            </div>
+          </div>
+          {% if task.description %}<p class="task-desc">{{ task.description }}</p>{% endif %}
+          <div class="task-meta">
+            <span class="badge badge-{{ task.priority }}">{{ task.priority }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Create Task Modal -->
+<div id="createTaskModal" class="modal-overlay" onclick="closeModal('createTaskModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>New Task</h3><button onclick="closeModal('createTaskModal')" class="modal-close">×</button></div>
+    <form method="POST" action="/project/{{ project.id }}/task/create">
+      <div class="form-group"><label>Task Name *</label><input type="text" name="task_name" required placeholder="e.g. Design login page"></div>
+      <div class="form-group"><label>Description</label><textarea name="description" rows="3" placeholder="Optional details…"></textarea></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Status</label>
+          <select name="status">
+            <option value="todo">To Do</option>
+            <option value="inprogress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select name="priority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('createTaskModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Task Modal -->
+<div id="editTaskModal" class="modal-overlay" onclick="closeModal('editTaskModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>Edit Task</h3><button onclick="closeModal('editTaskModal')" class="modal-close">×</button></div>
+    <form id="editTaskForm" method="POST">
+      <input type="hidden" name="project_id" id="editTaskPid">
+      <div class="form-group"><label>Task Name *</label><input type="text" id="editTaskName" name="task_name" required></div>
+      <div class="form-group"><label>Description</label><textarea id="editTaskDesc" name="description" rows="3"></textarea></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Status</label>
+          <select id="editTaskStatus" name="status">
+            <option value="todo">To Do</option>
+            <option value="inprogress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Priority</label>
+          <select id="editTaskPriority" name="priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('editTaskModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+<script>
+function openEditTask(id,name,desc,status,priority,pid){
+  document.getElementById('editTaskForm').action='/task/'+id+'/edit';
+  document.getElementById('editTaskName').value=name;
+  document.getElementById('editTaskDesc').value=desc;
+  document.getElementById('editTaskStatus').value=status;
+  document.getElementById('editTaskPriority').value=priority;
+  document.getElementById('editTaskPid').value=pid;
+  openModal('editTaskModal');
+}
+</script>
+</body>
+</html>

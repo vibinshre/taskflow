@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard – TaskFlow</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-brand"><span class="logo-icon">⚡</span> TaskFlow</div>
+  <div class="nav-right">
+    <span class="nav-user">👤 {{ session.user_name }}</span>
+    <a href="/logout" class="btn btn-sm btn-outline">Logout</a>
+  </div>
+</nav>
+<div class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num">{{ projects|length }}</div>
+      <div class="stat-label">Projects</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ total_tasks }}</div>
+      <div class="stat-label">Total Tasks</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ done_tasks }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat-card stat-progress">
+      <div class="stat-num">
+        {% if total_tasks > 0 %}{{ ((done_tasks / total_tasks) * 100)|int }}%{% else %}—{% endif %}
+      </div>
+      <div class="stat-label">Progress</div>
+    </div>
+  </div>
+
+  <!-- Header row -->
+  <div class="section-header">
+    <h2>My Projects</h2>
+    <button class="btn btn-primary" onclick="openModal('createProjectModal')">+ New Project</button>
+  </div>
+
+  <!-- Projects grid -->
+  {% if projects %}
+  <div class="projects-grid">
+    {% for p in projects %}
+    <div class="project-card">
+      <div class="project-card-header">
+        <h3>{{ p.project_name }}</h3>
+        <div class="card-actions">
+          <button class="icon-btn" title="Edit" onclick="openEditProject({{ p.id }}, '{{ p.project_name|e }}', '{{ p.description|e }}')">✏️</button>
+          <form method="POST" action="/project/{{ p.id }}/delete" style="display:inline"
+                onsubmit="return confirm('Delete project and all its tasks?')">
+            <button type="submit" class="icon-btn" title="Delete">🗑️</button>
+          </form>
+        </div>
+      </div>
+      {% if p.description %}<p class="project-desc">{{ p.description }}</p>{% endif %}
+      <a href="/project/{{ p.id }}" class="btn btn-sm btn-outline mt-auto">Open Board →</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <h3>No projects yet</h3>
+    <p>Create your first project to get started!</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Create Project Modal -->
+<div id="createProjectModal" class="modal-overlay" onclick="closeModal('createProjectModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>New Project</h3><button onclick="closeModal('createProjectModal')" class="modal-close">×</button></div>
+    <form method="POST" action="/project/create">
+      <div class="form-group"><label>Project Name *</label><input type="text" name="project_name" required placeholder="e.g. Website Redesign"></div>
+      <div class="form-group"><label>Description</label><textarea name="description" rows="3" placeholder="What is this project about?"></textarea></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('createProjectModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Project Modal -->
+<div id="editProjectModal" class="modal-overlay" onclick="closeModal('editProjectModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>Edit Project</h3><button onclick="closeModal('editProjectModal')" class="modal-close">×</button></div>
+    <form id="editProjectForm" method="POST">
+      <div class="form-group"><label>Project Name *</label><input type="text" id="editProjectName" name="project_name" required></div>
+      <div class="form-group"><label>Description</label><textarea id="editProjectDesc" name="description" rows="3"></textarea></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('editProjectModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+<script>
+function openEditProject(id, name, desc){
+  document.getElementById('editProjectForm').action = '/project/'+id+'/edit';
+  document.getElementById('editProjectName').value = name;
+  document.getElementById('editProjectDesc').value = desc;
+  openModal('editProjectModal');
+}
+</script>
+</body>
+</html>
